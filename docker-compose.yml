@@ -1,0 +1,25 @@
+version: '3.8'
+
+services:
+  app-bad:
+    build:
+      context: .
+      dockerfile: Dockerfile.bad
+    container_name: flask-app-bad
+    ports:
+      - "5001:5000"
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+
+  app-good:
+    build:
+      context: .
+      dockerfile: Dockerfile.good
+    container_name: flask-app-good
+    ports:
+      - "5002:5000"
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+

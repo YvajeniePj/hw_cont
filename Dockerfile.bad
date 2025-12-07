@@ -1,0 +1,23 @@
+# Плохой Dockerfile - содержит плохие практики
+FROM python:latest
+
+# Плохая практика 1: Использование latest тега (недетерминированная сборка)
+# Плохая практика 2: Множественные отдельные RUN команды (создает много слоев)
+RUN apt-get update
+RUN apt-get install -y vim
+RUN apt-get install -y curl
+RUN apt-get install -y wget
+RUN apt-get install -y git
+RUN apt-get install -y nano
+
+# Плохая практика 3: Копирование всех файлов сразу (неоптимальное кеширование)
+COPY . /app
+
+WORKDIR /app
+
+# Плохая практика 4: Установка зависимостей после копирования кода
+RUN pip install -r requirements.txt
+
+# Плохая практика 5: Запуск от root пользователя (проблемы безопасности)
+ENTRYPOINT ["python", "app.py"]
+
