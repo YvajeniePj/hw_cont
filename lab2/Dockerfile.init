@@ -1,0 +1,15 @@
+# Dockerfile для init сервиса (одноразовый запуск)
+FROM postgres:14
+
+# Устанавливаем необходимые инструменты
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    postgresql-client \
+    && rm -rf /var/lib/apt/lists/*
+
+# Копируем скрипт инициализации
+COPY init_db.sh /init_db.sh
+RUN chmod +x /init_db.sh
+
+# Используем наш скрипт как entrypoint
+ENTRYPOINT ["/init_db.sh"]
+

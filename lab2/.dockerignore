@@ -1,0 +1,25 @@
+# Игнорируем ненужные файлы при сборке образа
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.so
+*.egg
+*.egg-info
+dist/
+build/
+.git/
+.gitignore
+README.md
+CHANGES.md
+.env
+.venv
+venv/
+*.log
+data/
+.DS_Store
+.vscode/
+.idea/
+*.md
+

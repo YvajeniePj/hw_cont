@@ -1,0 +1,85 @@
+services:
+  # Init сервис - одноразовая инициализация БД
+  init-db:
+    build:
+      context: .
+      dockerfile: Dockerfile.init
+    container_name: flask-init-db
+    environment:
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT}
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - flask-network
+    restart: "no"  
+
+  # PostgreSQL база данных
+  postgres:
+    image: postgres:14
+    container_name: flask-postgres
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - flask-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flaskuser -d flaskdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Flask приложение
+  flask-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: flask-app:lab2
+    container_name: flask-app-lab2
+    environment:
+      PORT: ${APP_PORT}
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT}
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "${APP_PORT}:${APP_PORT}"
+    volumes:
+      - app-logs:/app/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      init-db:
+        condition: service_completed_successfully
+    networks:
+      - flask-network
+    command: ["python", "app.py"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health').read()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    restart: unless-stopped
+
+networks:
+  flask-network:
+    name: flask-network
+    driver: bridge
+
+volumes:
+  postgres-data:
+    name: flask-postgres-data
+  app-logs:
+    name: flask-app-logs
+
