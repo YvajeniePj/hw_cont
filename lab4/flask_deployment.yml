@@ -1,0 +1,150 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flask-app
+  labels:
+    app: flask-app
+    component: application
+    lab: "4"
+    environment: development
+    tier: frontend
+    version: "4.0.0"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flask-app
+      component: application
+  template:
+    metadata:
+      labels:
+        app: flask-app
+        component: application
+        lab: "4"
+        environment: development
+        tier: frontend
+        version: "4.0.0"
+    spec:
+      initContainers:
+      - name: init-db
+        image: postgres:14
+        command: ['/bin/bash', '-c']
+        args:
+          - |
+            apt-get update && apt-get install -y postgresql-client
+            until PGPASSWORD="${DB_PASSWORD}" psql -h "${DB_HOST}" -U "${DB_USER}" -d "postgres" -c '\q' 2>/dev/null; do
+              echo "Ожидание PostgreSQL..."
+              sleep 2
+            done
+            PGPASSWORD="${DB_PASSWORD}" psql -h "${DB_HOST}" -U "${DB_USER}" -d "postgres" <<-EOSQL
+              SELECT 'CREATE DATABASE ${DB_NAME}'
+              WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '${DB_NAME}')\gexec
+            EOSQL
+            PGPASSWORD="${DB_PASSWORD}" psql -h "${DB_HOST}" -U "${DB_USER}" -d "${DB_NAME}" <<-EOSQL
+              CREATE TABLE IF NOT EXISTS messages (
+                id SERIAL PRIMARY KEY,
+                text TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+              );
+              CREATE INDEX IF NOT EXISTS idx_messages_created_at ON messages(created_at);
+              GRANT ALL PRIVILEGES ON TABLE messages TO ${DB_USER};
+              GRANT USAGE, SELECT ON SEQUENCE messages_id_seq TO ${DB_USER};
+              INSERT INTO messages (text, created_at) 
+              SELECT 'Привет из init-контейнера Kubernetes!', CURRENT_TIMESTAMP
+              WHERE NOT EXISTS (SELECT 1 FROM messages LIMIT 1);
+            EOSQL
+            echo "Инициализация БД завершена!"
+        env:
+        - name: DB_HOST
+          valueFrom:
+            configMapKeyRef:
+              name: flask-config
+              key: DB_HOST
+        - name: DB_PORT
+          valueFrom:
+            configMapKeyRef:
+              name: flask-config
+              key: DB_PORT
+        - name: DB_NAME
+          valueFrom:
+            configMapKeyRef:
+              name: flask-config
+              key: DB_NAME
+        - name: DB_USER
+          valueFrom:
+            secretKeyRef:
+              name: flask-secret
+              key: DB_USER
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: flask-secret
+              key: DB_PASSWORD
+      containers:
+      - name: flask-app
+        image: flask-app:lab4
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 5000
+          name: http
+        env:
+        - name: DB_HOST
+          valueFrom:
+            configMapKeyRef:
+              name: flask-config
+              key: DB_HOST
+        - name: DB_PORT
+          valueFrom:
+            configMapKeyRef:
+              name: flask-config
+              key: DB_PORT
+        - name: DB_NAME
+          valueFrom:
+            configMapKeyRef:
+              name: flask-config
+              key: DB_NAME
+        - name: DB_USER
+          valueFrom:
+            secretKeyRef:
+              name: flask-secret
+              key: DB_USER
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: flask-secret
+              key: DB_PASSWORD
+        - name: PORT
+          valueFrom:
+            configMapKeyRef:
+              name: flask-config
+              key: PORT
+        volumeMounts:
+        - name: app-logs
+          mountPath: /app/logs
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 5000
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 5000
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+      volumes:
+      - name: app-logs
+        emptyDir: {}
+

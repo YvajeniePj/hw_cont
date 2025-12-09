@@ -9,6 +9,7 @@
 ├── lab1/          # Лабораторная работа 1: Dockerfile
 ├── lab2/          # Лабораторная работа 2: Docker Compose
 ├── lab3/          # Лабораторная работа 3: Kubernetes
+├── lab4/          # Лабораторная работа 4: More Kubernetes
 └── README.md      # Этот файл
 ```
 
